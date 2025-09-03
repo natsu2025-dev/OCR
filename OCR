@@ -1,0 +1,1854 @@
+jQuery(document).ready(function($) {
+
+    const fileUpload = $('#ff_1_file-upload_1');
+    const imagePreview = $('#uploaded-image-preview');
+    const manualFieldsContainer = $('.manual-entry-fields');
+    const submitBtn = $('button.ff-btn.ff-btn-submit.ff-btn-md.ff_btn_style');
+    const manualVerifiedInput = $('div.manual-entry-fields input[name="is_manual_verified"]');
+    const $siNumber = $('#ff_1_Service_Invoice_Number');
+    const $transactionNumber = $('#ff_1_Transaction_Number');
+    const $qualifyingAmount = $('#ff_1_Qualifying_Purchase_Amount');
+    const tierBadge = $('<div id="tier-badge" style="margin-top: 8px; font-weight: bold; padding: 8px; border-radius: 6px; display: none;"></div>');
+    const merchProductPrefixes = ["ABF"]; 
+    // Also, selectors for the hidden inputs (change IDs/selectors if different)
+    const $hiddenSiNumber = $('input[name="service_invoice_number"]');
+    const $hiddenTransactionNumber = $('input[name="transaction_number"]');
+    const $hiddenQualifyingAmount = $('input[name="purchase_amount"]');
+    submitBtn.prop('disabled', true).css('opacity', 0.5);
+    // Insert processing message and tier badge into DOM
+    const processingMessage = $(`
+        <div id="ocr-processing-message" 
+             style="
+                margin-top: 10px;
+                margin-bottom: 20px;
+                font-weight: bold;
+                color: #000;
+                background: lightgreen;
+                padding: 10px;
+                border-radius: 5px;
+                display: none;
+             ">
+            Scanning....
+        </div>
+    `);
+
+
+    // === Updated Merch Product List with Product Codes ===
+    const productList = [
+      // 1. Lightstick Fan (4 SKUs)
+      { name: "Lightstick Fan", sku: "ABF F26P", productCode: ["00000000387161", "00000000714162", "205038038398"], price: 699.00, skuVariants: ["ABF F26P", "ABF-F26P", "ABFF26P"] },
+      { name: "Lightstick Fan", sku: "ABF F26T", productCode: ["00000000387162","00000000714163","205038038399"], price: 699.00, skuVariants: ["ABF F26T", "ABF-F26T", "ABFF26T"] },
+      { name: "Lightstick Fan", sku: "ABF F26W", productCode: ["00000000387164","00000000714164","205038038400"], price: 699.00, skuVariants: ["ABF F26W", "ABF-F26W", "ABFF26W"] },
+      { name: "Lightstick Fan", sku: "ABF F26V", productCode: ["00000000387165","00000000714165","205038038401"], price: 699.00, skuVariants: ["ABF F26V", "ABF-F26V", "ABFF26V"] },
+    
+      // 2. Bloom Turbo Fan 1 Emoji (2 SKUs)
+      { name: "Bloom Turbo Fan 1 Emoji", sku: "ABF 2553W", productCode: ["00000000387166","00000000714166","205038039815"], price: 1299.00, skuVariants: ["ABF 2553W", "ABF-2553W", "ABF2553W"] },
+      { name: "Bloom Turbo Fan 1 Emoji", sku: "ABF 2553PU", productCode: ["00000000387167","00000000714167"], price: 1499.00, skuVariants: ["ABF 2553PU", "ABF-2553PU", "ABF2553PU", "ABF-2563PU"] },
+    
+      // 3. Bloom Turbo Fan 2 Cold Compress (2 SKUs)
+      { name: "Bloom Turbo Fan 2 Cold Compress", sku: "ABF 2552W", productCode: ["00000000387168","00000000714168","205038039816"], price: 1699.00, skuVariants: ["ABF 2552W", "ABF-2552W", "ABF2552W"] },
+      { name: "Bloom Turbo Fan 2 Cold Compress", sku: "ABF 2552BK", productCode: ["00000000387169","00000000714169"], price: 1899.00, skuVariants: ["ABF 2552BK", "ABF-2552BK", "ABF2552BK"] },
+    
+      // 4. Lolli-Fan (1 SKU)
+      { name: "Lolli-Fan", sku: "ABF EB6W", productCode: ["00000000387170","00000000714170","205038039817"], price: 1299.00, skuVariants: ["ABF EB6W", "ABF-EB6W", "ABFEB6W"] },
+    
+      // 5. Gentle Fan (1 SKU)
+      { name: "Gentle Fan", sku: "ABF JF168GY", productCode: ["00000000387158","00000000714177","205038039824"], price: 1299.00, skuVariants: ["ABF JF168GY", "ABF-JF168GY", "ABFJF168GY", "ABF JF188GY"] },
+    
+      // 6. Pocket Rocket (3 SKUs)
+      { name: "Pocket Rocket", sku: "ABF N609T", productCode: ["00000000387155","00000000714174","205038039821"], price: 799.00, skuVariants: ["ABF N609T", "ABF-N609T", "ABFN609T"] },
+      { name: "Pocket Rocket", sku: "ABF N609P", productCode: ["00000000387156","00000000714175","205038039822"], price: 799.00, skuVariants: ["ABF N609P", "ABF-N609P", "ABFN609P", "ABF-N6D9P"] },
+      { name: "Pocket Rocket", sku: "ABF N609W", productCode: ["00000000387157","00000000714176","205038039823"], price: 799.00, skuVariants: ["ABF N609W", "ABF-N609W", "ABFN609W"] },
+    
+      // 7. Mini Bloom Fan (1 SKU)
+      { name: "Mini Bloom Fan", sku: "ABF H02W", productCode: ["00000000387160","00000000714179"], price: 999.00, skuVariants: ["ABF H02W", "ABF-H02W", "ABFH02W"] },
+    
+      // 8. Mighty Fan (1 SKU)
+      { name: "Mighty Fan", sku: "ABF S001W", productCode: ["00000000387159","00000000714178","205038039825"], price: 999.00, skuVariants: ["ABF S001W", "ABF-S001W", "ABFS001W"] },  
+    
+      // 9. Foldable Fan (3 SKUs)
+      { name: "Foldable Fan", sku: "ABF F30W", productCode: ["00000000387152" ,"00000000714171","205038039818"], price: 799.00, skuVariants: ["ABF F30W", "ABF-F30W", "ABFF30W"] },
+      { name: "Foldable Fan", sku: "ABF F30P", productCode: ["00000000387153","00000000714172","205038039819"], price: 799.00, skuVariants: ["ABF F30P", "ABF-F30P", "ABFF30P"] },
+      { name: "Foldable Fan", sku: "ABF F30BK", productCode: ["00000000387154","00000000714173","205038039820"], price: 799.00, skuVariants: ["ABF F30BK", "ABF-F30BK", "ABFF30BK"] }
+    ];
+
+
+    manualFieldsContainer.before(processingMessage);
+    $qualifyingAmount.after(tierBadge);
+
+    imagePreview.hide();
+    manualFieldsContainer.hide();    
+      
+    // --- Reset form & uploaded file ---
+    function resetUploadedFileAndForm() {
+            const fileContainer = $(this).closest('.ff-uploaded-list');
+            const fileInput = $('#ff_1_file-upload_1');
+        
+            // Clear the file input
+            fileInput.val('');
+        
+            // Remove the preview UI
+            fileContainer.empty();
+        
+            console.log("[Form Reset] File removed. Resetting form fields...");
+        
+            // Clear all autofilled fields
+            const fieldsToReset = [
+                $siNumber, 
+                $transactionNumber, 
+                $qualifyingAmount
+            ];
+            fieldsToReset.forEach($field => {
+                $field.val('').prop('readonly', false).removeClass('success-placeholder duplicate-field');
+            });
+        
+            // Reset hidden inputs
+            $hiddenSiNumber.val('');
+            $hiddenTransactionNumber.val('');
+            $hiddenQualifyingAmount.val('');
+            $('input[name="tier"]').val('');
+            $('input[name="is_manual_verified"]').val('For Verification');
+            $('input[name="matched_products"]').val('');
+        
+            // Reset tier badge
+            $('#tier-badge').html(`You are categorized as <span style="color:#999; font-weight:bold;">Try Again</span>`);
+        
+            // Show manual fields for manual entry
+            manualFieldsContainer.hide();
+        
+            // Reset submit button
+            updateSubmitButtonState("Not qualified");
+        
+            console.log("[Form Reset] Done.");
+    }
+    
+    // --- File remove button click ---
+    $(document).on('click', '.ff-upload-remove', function() {
+        resetUploadedFileAndForm();
+        manualFieldsContainer.show();
+    });
+    
+
+    // Set value helper using cached jQuery objects
+    function setInputValue($input, value) {
+        if ($input.length) {
+            $input.val(value).trigger('input').trigger('change');
+            const id = $input.attr('id') || '(no id)';
+            console.log(`Set value for #${id}:`, value);
+        } else {
+            console.warn(`Input not found`);
+        }
+    }
+
+    function setManualVerificationStatus(status) {
+        setInputValue(manualVerifiedInput, status);
+        console.log(`Set is_manual_verified to "${status}"`);
+    }
+
+    function focusFirstEmptyField() {
+        const fields = [
+            $siNumber,
+            $transactionNumber,
+            // $('#ff_1_Order_ID'), // intentionally commented out
+            $qualifyingAmount
+        ];
+        for (const $field of fields) {
+            if ($field.length && !$field.val()) {
+                $field.focus();
+                break;
+            }
+        }
+    }
+    
+    function showDuplicateModal(message = "This entry already exists. Please check your details.", title = "Duplicate Entry") {
+        // Remove any existing modal
+        $('#duplicate-modal').remove();
+    
+        // Only show title if provided
+        const titleHTML = title ? `<h2 style="margin-top:0; color:#d9534f;">${title}</h2>` : '';
+    
+        // Create modal HTML
+        const modalHTML = `
+            <div id="duplicate-modal" style="
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background: rgba(0,0,0,0.6);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 9999;
+            ">
+                <div class="error-message-cs" style="
+                    background: #fff;
+                    padding: 20px 30px;
+                    border-radius: 8px;
+                    max-width: 400px;
+                    width: 100%;
+                    text-align: center;
+                    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+                ">
+                    <h2>${titleHTML}</h2>
+                    <p>${message}</p>
+                    <button id="close-duplicate-modal" style="
+                        margin-top: 15px;
+                        padding: 8px 20px;
+                        border: none;
+                        background-color: #d9534f;
+                        color: #fff;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        font-weight: bold;
+                    ">OK</button>
+                </div>
+            </div>
+        `;
+    
+        $('body').append(modalHTML);
+    
+        // Close modal on button click
+        $('#close-duplicate-modal').on('click', function() {
+            $('#duplicate-modal').remove();
+        });
+    }
+    
+    
+    function fixOCRErrors(str) {
+        const corrections = { 'O': '0', 'Q': '0', 'I': '1', 'l': '1', 'S': '5', 'B': '8' };
+        return str.replace(/[OQIlSB]/g, (c) => corrections[c] || c)
+                  .replace(/\s+(?=\d)/g, '') // remove spaces before/inside numbers
+                  .replace(/\u200B/g, '');   // remove zero-width spaces
+    }
+
+    
+    // === OCR success handler ===
+    function handleOCRSuccess(ocrProducts, totalAmount) {
+    
+        // --- 1. Calculate General Tier ---
+        const generalTier = checkTier(totalAmount);
+        setInputValue($qualifyingAmount, totalAmount.toFixed(2));
+        $qualifyingAmount.prop('readonly', true).addClass('success-placeholder');
+        $hiddenQualifyingAmount.val(totalAmount.toFixed(2));
+    
+        // --- 2. Calculate Merch Tier ---
+        const matchedMerchProducts = ocrProducts.filter(p =>
+            productList.some(m => m.sku.replace(/-/g,'') === p.sku.replace(/-/g,''))
+        );
+        const merchAmount = matchedMerchProducts.reduce((sum, p) => sum + parseFloat(p.price || 0), 0);
+        const merchTier = checkMerchTier(merchAmount);
+    
+        // --- 3. Show Tiers in UI ---
+        showTierBadge(generalTier.message + '<br>' + merchTier.message);
+        $('input[name="tier"]').val(generalTier.label);
+        $('input[name="merch_tier"]').val(merchTier.label);
+    
+        // --- 4. Update Submit button state ---
+        updateSubmitButtonState(generalTier.label);
+    
+        console.log("[Tier] General:", generalTier.label, "| Merch:", merchTier.label);
+    }
+    
+    // Normalize OCR text for SKU/product matching
+    function normalizeText(text) {
+          if (typeof text !== 'string') text = String(text ?? '');
+        return text.toUpperCase()
+                   .replace(/\s/g, '')          // remove all spaces
+                   .replace(/-/g, '')           // remove dashes
+                   .replace(/[OQ]/g, '0')       // O/Q → 0
+                   .replace(/[IL|]/g, '1')      // I/L/| → 1
+                   .replace(/B/g, '8')          // B → 8
+                   .replace(/U/g, 'W')   
+                   .replace(/\s+/g, ' ')
+                   .replace(/O/g, '0')
+                   .replace(/I/g, '1')
+                   .replace(/B/g, '8')
+                   .toUpperCase()// U → W
+                   .replace(/[^A-Z0-9]/g, '');  // strip other non-alphanumeric
+    }
+
+    
+    function normalizeMerchText(text) {
+        return text.toUpperCase().replace(/\s+/g, '').replace(/-/g, '');
+    }
+    
+    
+    function findMerchProductsOnly(text) {
+        const normalizedText = normalizeMerchText(text);
+        const detectedMerch = [];
+    
+        // Match ABF SKUs dynamically
+        const merchMatches = normalizedText.match(/ABF[A-Z0-9]+/g) || [];
+        merchMatches.forEach(sku => {
+            detectedMerch.push({ sku: sku, name: "Merch Product", price: 0 });
+        });
+    
+        // Optional: check for predefined merch prefixes (if any)
+        if (typeof merchProductPrefixes !== 'undefined' && Array.isArray(merchProductPrefixes)) {
+            merchProductPrefixes.forEach(prefix => {
+                if (normalizedText.includes(prefix)) {
+                    detectedMerch.push({
+                        name: "Merch Product",
+                        sku: prefix + "-UNKNOWN",
+                        price: 0
+                    });
+                }
+            });
+        }
+    
+        return detectedMerch;
+    }    
+    
+     function normalizeCode(code) {
+      return code.replace(/^0+/, ""); // remove leading zeros
+    }   
+    
+    function findProductInText(ocrText) {
+        const normalizedReceipt = normalizeText(ocrText);
+        let matchedProduct = null;
+    
+        for (const product of productList) {
+            const normalizedSku = normalizeText(product.sku);
+            const normalizedName = normalizeText(product.name || "");
+    
+            // Normalize all product codes (with/without leading zeros)
+            const normalizedCodes = (product.productCode || []).flatMap(c => {
+                const n = normalizeText(c);
+                const nNoZeros = n.replace(/^0+/, "");
+                return n === nNoZeros ? [n] : [n, nNoZeros];
+            });
+    
+            const normalizedSkuVariants = (product.skuVariants || []).map(v => normalizeText(v));
+    
+            if (
+                normalizedReceipt.includes(normalizedSku) ||
+                normalizedSkuVariants.some(v => normalizedReceipt.includes(v)) ||
+                normalizedCodes.some(code => normalizedReceipt.includes(code)) ||
+                (normalizedName && normalizedReceipt.includes(normalizedName))
+            ) {
+                matchedProduct = product;
+                break;
+            }
+        }
+    
+        return matchedProduct;
+    }
+    
+
+    function findProductsInText(text) {
+            // ------------------------
+            // Levenshtein distance
+            // ------------------------
+            function levenshteinDistance(a, b) {
+               const matrix = [];
+               if (!a.length) return b.length;
+               if (!b.length) return a.length;
+               for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+               for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+               for (let i = 1; i <= b.length; i++) {
+               for (let j = 1; j <= a.length; j++) {
+                           if (b.charAt(i - 1) === a.charAt(j - 1)) {
+                            matrix[i][j] = matrix[i - 1][j - 1];
+                           } else {
+                                    matrix[i][j] = Math.min(
+                                    matrix[i - 1][j - 1] + 1,
+                                    matrix[i][j - 1] + 1,
+                                    matrix[i - 1][j] + 1
+                           );
+                        }
+                     }
+                 }
+        return matrix[b.length][a.length];
+    }
+
+        // ------------------------
+        // Normalize OCR line
+        // ------------------------
+    function normalizeOCRLine(line, keepSpaces = false) {
+        line = line.toUpperCase()
+                   .replace(/\\/g, '')        // remove backslashes
+                   .replace(/-/g, '')         // remove hyphens if needed
+                   .replace(/[OQ]/g, '0')
+                   .replace(/[IL|]/g, '1')
+                   .replace(/B/g, '8')
+                   .replace(/U/g, 'W');
+
+        if (!keepSpaces) line = line.replace(/\s+/g, '');
+        line = line.replace(/[^A-Z0-9\s]/g, '');
+        
+        if (keepSpaces) line = line.replace(/\s+/g, ' ');
+        return line.trim();
+    }
+
+        // Split text into lines
+        const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l);
+        const combinedLines = [];
+
+         // Combine quantity + SKU lines if quantity is on a separate line
+         for (let i = 0; i < rawLines.length; i++) {
+            let line = normalizeOCRLine(rawLines[i], true);
+             // If the previous line is only a number, prepend it as quantity
+            if (i > 0 && /^\d{1,10}$/.test(rawLines[i - 1].trim())) {
+                line = rawLines[i - 1].trim() + ' ' + line;
+            }
+
+            combinedLines.push(line);
+        }
+
+    const matchedProducts = [];
+    
+
+    function extractQuantity(line, product) {
+        line = line.replace(/\s+/g, ' ').trim();
+        console.log("[DEBUG] Original line:", line);
+    
+        // 1. Catch patterns like "2 X P999.00" but only if quantity <= 50
+        let match = line.match(/(?:\s|^)(\d{1,2})\s*X\s*P/i);
+        if (match) {
+            const qty = parseInt(match[1]);
+            if (qty > 0 && qty <= 50) {
+                console.log("[DEBUG] Quantity from X P pattern:", qty);
+                return qty;
+            }
+        }
+    
+        // 2. If line starts with a number (like "3 X P999"), treat it as quantity
+        match = line.match(/^(\d{1,2})\b/);
+        if (match) {
+            const qty = parseInt(match[1]);
+            if (qty > 0 && qty <= 50) {
+                console.log("[DEBUG] Quantity from line start:", qty);
+                return qty;
+            }
+        }
+    
+        // 3. Look for "<code> ... <qty> X" after SKU or barcode
+        const normSKU = normalizeOCRLine(product.sku, true);
+        const normCodes = (product.productCode || []).flatMap(c => {
+            const n = normalizeOCRLine(c, true);
+            const nNoZeros = n.replace(/^0+/, "");
+            return n === nNoZeros ? [n] : [n, nNoZeros];
+        });
+        const normSkuVariants = (product.skuVariants || []).map(v => normalizeOCRLine(v, true));
+    
+        // Check after SKU
+        match = line.match(new RegExp(`${normSKU}.*?(\\d{1,2})\\s*X`, 'i'));
+        if (match) return parseInt(match[1]);
+    
+        // Check after variants
+        for (const v of normSkuVariants) {
+            match = line.match(new RegExp(`${v}.*?(\\d{1,2})\\s*X`, 'i'));
+            if (match) return parseInt(match[1]);
+        }
+    
+        // Check after product codes
+        for (const code of normCodes) {
+            match = line.match(new RegExp(`${code}.*?(\\d{1,2})\\s*X`, 'i'));
+            if (match) return parseInt(match[1]);
+        }
+    
+        // 4. NEW STEP: Infer quantity from line total vs unit price
+        if (product.unitPrice) {
+            const numbers = line.match(/(\d{1,6}(?:[.,]\d{2})?)/g);
+            if (numbers) {
+                for (const num of numbers) {
+                    const val = parseFloat(num.replace(/,/g, ''));
+                    if (!isNaN(val) && val > product.unitPrice) {
+                        const possibleQty = Math.round(val / product.unitPrice);
+                        if (possibleQty > 1 && possibleQty <= 50) {
+                            console.log(`[DEBUG] Quantity inferred from total/price: ${possibleQty}`);
+                            return possibleQty;
+                        }
+                    }
+                }
+            }
+        }    
+    
+        // 5. Last fallback
+        console.log("[DEBUG] Fallback quantity = 1");
+        return 1;
+    }
+    
+    // ------------------------
+    // AKARI-specific logic (revised)
+    // ------------------------
+    if (/AKARI LIGHTING & TECHNOLOGY CORP\./i.test(text)) {
+        productList.forEach(product => {
+            const normSku = normalizeOCRLine(product.sku, true);
+            const normCodes = (product.productCode || []).map(c => normalizeOCRLine(c, true));
+    
+            combinedLines.forEach(line => {
+                const normLine = normalizeOCRLine(line, true);
+    
+                // Check if SKU or product code exists in this line
+                const matchesSku = normLine.includes(normSku);
+                const matchesCode = normCodes.some(c => normLine.includes(c));
+    
+                if (matchesSku || matchesCode) {
+                    const quantity = extractQuantity(line, product); // use your existing extractQuantity
+                    const unitPrice = parseFloat(product.unitPrice || product.price || 0);
+                    const lineTotal = unitPrice * quantity;
+    
+                    // Check if product already exists in matchedProducts
+                    const existing = matchedProducts.find(p => p.sku === product.sku);
+                    if (existing) {
+                        existing.quantity += quantity;
+                        existing.lineTotal += lineTotal;
+                    } else {
+                        matchedProducts.push({
+                            ...product,
+                            quantity,
+                            unitPrice,
+                            lineTotal
+                        });
+                    }
+                }
+            });
+        });
+    
+        // Debug log for AKARI
+        if (matchedProducts.length > 0) {
+            console.group("[OCR] AKARI Purchased Items (with qty)");
+            matchedProducts.forEach(item => {
+                console.log({
+                    "Product Name": item.name,
+                    "Detected SKU": item.sku,
+                    "Detected ProductCode": item.productCode || "N/A",
+                    "Unit Price": item.unitPrice,
+                    "Quantity": item.quantity,
+                    "Subtotal": item.lineTotal.toFixed(2)
+                });
+            });
+            const overallTotal = matchedProducts.reduce((sum, item) => sum + item.lineTotal, 0);
+            console.log("Overall Total:", overallTotal.toFixed(2));
+            console.groupEnd();
+        }
+    
+        return matchedProducts;
+    }
+    
+
+    productList.forEach(product => {
+        const normalizedSku = normalizeOCRLine(product.sku, true);
+        
+        const normalizedCodes = (product.productCode || []).flatMap(c => {
+            const n = normalizeOCRLine(c, true);
+            const nNoZeros = n.replace(/^0+/, "");
+            return n === nNoZeros ? [n] : [n, nNoZeros];
+        });
+        
+        const normalizedSkuVariants = (product.skuVariants || []).map(v => normalizeOCRLine(v, true));
+        const normalizedKeywords = (product.keywords || []).map(k => normalizeOCRLine(k, true));
+
+
+        for (const line of combinedLines) {
+            const isMatch =
+                line.includes(normalizedSku) ||
+                normalizedSkuVariants.some(v => line.includes(v)) ||
+                normalizedCodes.some(code => line.includes(code)) ||
+                normalizedKeywords.some(k => line.includes(k)) ||
+                normalizedKeywords.some(k => k.length <= 10 && levenshteinDistance(line, k) <= 2);
+
+            if (isMatch) {
+                const quantity = extractQuantity(line, product);
+                const unitPrice = parseFloat((product.unitPrice || product.price || 0).toString().replace(/,/g, ''));
+                const lineTotal = unitPrice * quantity;
+
+                const existing = matchedProducts.find(p => p.sku === product.sku);
+                if (existing) {
+                    existing.quantity += quantity;
+                    existing.lineTotal += lineTotal;
+                } else {
+                    matchedProducts.push({
+                        ...product,
+                        quantity,
+                        unitPrice,
+                        lineTotal
+                    });
+                }
+                break;
+            }
+        }
+    });
+
+
+    
+    // // Debug display of matched products
+    if (matchedProducts.length > 0) {
+        console.group("[OCR] Purchased Items (with qty)");
+
+        matchedProducts.forEach(item => {
+            console.log({
+                "Product Name": item.name,
+                "Detected SKU": item.sku,
+                "Detected ProductCode": item.productCode || "N/A",
+                "Unit Price": item.unitPrice,
+                "Quantity": item.quantity,
+                "Subtotal": item.lineTotal.toFixed(2)
+            });
+        });
+
+        const overallTotal = matchedProducts.reduce((sum, item) => sum + item.lineTotal, 0);
+        console.log("Overall Total:", overallTotal.toFixed(2));
+
+        console.groupEnd();
+    } else {
+        console.warn("[OCR] No purchased items detected.");
+    }  
+
+    return matchedProducts;
+}
+
+
+
+    // Extractors (regex improved for consistent case-insensitive)
+    function extractOrderInfo(text) {
+        const fixedText = fixOCRErrors(text);
+    
+        // Match 18-20 digits (order number) even if letters follow
+        const digitMatches = fixedText.match(/\d{18,20}/g);
+        if (digitMatches?.length) {
+            // Remove any trailing non-digit characters and take first 18 digits
+            return digitMatches[0].replace(/\D+$/, '').substring(0, 18);
+        }
+    
+        // Match phrases like order number/id/#: ABC123 etc.
+        const regex = /order\s*(number|id|#)\s*[:\-]?\s*([A-Z0-9\-]{6,20})/i;
+        const match = regex.exec(fixedText);
+        if (match) return match[2];
+    
+        // Fallback line scanning
+        const lines = fixedText.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            if (/order\s*id/i.test(lines[i])) {
+                for (let j = i + 1; j < lines.length; j++) {
+                    const candidate = lines[j].trim();
+                    if (/^[A-Z0-9\-]{6,20}$/i.test(candidate)) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+    
+        return null;
+    }
+
+
+    function extractOrderIDShopee(text) {
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            if (/order id/i.test(lines[i])) {
+                for (let j = i + 1; j < lines.length; j++) {
+                    const candidate = lines[j].trim();
+                    if (candidate.length >= 10 && /^[A-Z0-9]+$/i.test(candidate)) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    function extractOrderTotalShopee(text) {
+        const match = text.match(/Order Total\s*:\s*P?([\d,.]+)/i);
+        return match ? match[1].replace(/,/g, '') : null;
+    }
+
+    function extractOrderTotal(text) {
+        const matches = [...text.matchAll(/₽([\d,]+(?:\.\d{1,2})?)/g)];
+        if (!matches.length) return null;
+        return matches[matches.length - 1][1].replace(/,/g, '');
+    }
+
+    function extractSINumber(text) {
+        const regex = /\b(?:SI|S\.I\.|Service\s+Invoice|Invoice|INV)\s*No?\.?\s*[:\-]?\s*([A-Z0-9\-]{4,20})/i;
+
+        const match = regex.exec(text);
+        return match ? match[1].trim() : null;
+    }
+
+    // function extractTransactionNumber(text) {
+    //     const regex = /Trans\s*ID\s*[:\-]?\s*(\d{3,20})/i;
+    //     const match = regex.exec(text);
+    //     return match ? match[1].trim() : null;
+    // }
+    
+    function extractTransactionNumber(text) {
+        const regex = /Trans\s*ID\s*[:\-]?\s*(\d{3,20})/i;
+        const match = regex.exec(text);
+        if (match) {
+            console.log("DEBUG: Extracted Transaction Number:", match[1]);
+            return match[1].trim();
+        }
+        console.log("DEBUG: Transaction Number not found, returning 'UNAVAILABLE'");
+        return "UNAVAILABLE";
+    }
+
+    function extractTotalAmountTruevalue(text) {
+        const regex = /Total\s*[:\s]*P?[\s]*([\d,]+\.\d{2})/i;
+        const match = regex.exec(text);
+        if (match) {
+            return match[1].replace(/,/g, '');
+        }
+        const numbers = text.match(/[\d,]+\.\d{2}/g);
+        return numbers && numbers.length ? numbers[numbers.length - 1].replace(/,/g, '') : null;
+    }
+
+    function extractOrderTotalTikTok(text) {
+        const totalIndex = text.search(/Total/i);
+        if (totalIndex === -1) return null;
+        const afterTotal = text.substring(totalIndex);
+        const matches = afterTotal.match(/^P([\d,.]+)/gim);
+        if (matches && matches.length) {
+            return matches[matches.length - 1].replace(/^P/, '').replace(/,/g, '');
+        }
+        return null;
+    }
+    
+    // Extract total from Robinson's True Serve receipt OCR text
+    function extractTotalRobinson(text) {
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            if (/total/i.test(lines[i])) {
+                // Search next few lines for amount starting with optional 'P' and digits, allowing spaces inside
+                for (let j = i + 1; j < i + 6 && j < lines.length; j++) {
+                    let line = lines[j].trim();
+                    // Remove spaces inside the number string first, e.g. "44, 128.70" => "44,128.70"
+                    line = line.replace(/\s+/g, '');
+    
+                    // Match with optional P prefix, then digits, dots, commas
+                    const match = line.match(/^P?([\d.,]+)/i);
+                    if (match) {
+                        let numStr = match[1];
+    
+                        // Remove commas completely
+                        numStr = numStr.replace(/,/g, '');
+    
+                        // Fix multiple dots by keeping only last one as decimal point
+                        const lastDotIndex = numStr.lastIndexOf('.');
+                        if (lastDotIndex !== -1) {
+                            const beforeLastDot = numStr.slice(0, lastDotIndex).replace(/\./g, '');
+                            const afterLastDot = numStr.slice(lastDotIndex);
+                            numStr = beforeLastDot + afterLastDot;
+                        }
+    
+                        // Final check: parse to float to ensure valid number
+                        const amount = parseFloat(numStr);
+                        if (!isNaN(amount)) {
+                            return amount.toFixed(2);
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    function ExtractAcehardwareSINumber(text) {
+        // Looks for "SALES INVOICE NUMBER:" or variants like "SI No." then extracts alphanumeric invoice number
+        const regex = /SALES\s*INVOICE\s*NUMBER\s*[:\-]?\s*([A-Z0-9\-]{4,20})/i;
+        const match = regex.exec(text);
+        return match ? match[1].trim() : null; // keep SI as null if not found
+    }
+    
+    function ExtractAcehardwareTRnumber(text) {
+        const regex = /TR\.?\s*NO\.?\s*[:\-]?\s*(\d{3,20})/i;
+        const match = regex.exec(text);
+        if (match) {
+            console.log("DEBUG: Extracted TR number:", match[1]);
+            return match[1].trim();
+        }
+        console.log("DEBUG: Ace hardware TRnumber not found, returning 'UNAVAILABLE'");
+        return null;
+    }
+
+    
+    function ExtractAcehardwareTotalAmount(text) {
+        // Looks for "TOTAL" line, then extracts the amount following it
+        // Matches total amounts with optional comma and decimals (e.g. 1,478.75 or 1478.75)
+        // Will pick the first occurrence after "TOTAL" keyword to be safe
+    
+        // Split text lines for safer scanning
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            if (/^TOTAL$/i.test(lines[i].trim()) || /TOTAL/i.test(lines[i])) {
+                // Look next lines (up to 3 lines ahead) for an amount pattern
+                for (let j = i + 1; j <= i + 3 && j < lines.length; j++) {
+                    const line = lines[j].trim().replace(/,/g, '');
+                    // Match number with optional decimal: e.g. 1478.75
+                    const amountMatch = line.match(/^(\d+(\.\d{1,2})?)$/);
+                    if (amountMatch) {
+                        return amountMatch[1];
+                    }
+                }
+            }
+        }
+    
+        // Fallback: try to match "TOTAL" with amount on the same line (e.g. "TOTAL 1,478.75")
+        const inlineMatch = text.match(/TOTAL\s*[:\-]?\s*P?\s*([\d,]+\.\d{2})/i);
+        if (inlineMatch) {
+            return inlineMatch[1].replace(/,/g, '');
+        }
+    
+        return null;
+    }
+
+ 
+    // New: Extract a "clearer" SI number fallback (alphanumeric 4-20 chars, looks for invoice-like labels)
+    function extractSINumberClear(text) {
+        const commonIgnoreWords = new Set([
+            'completed', 'pending', 'order', 'invoice', 'payment', 'total', 'subtotal', 'shipping', 'tracking', 'date', 'cash', 'cod'
+        ]);
+    
+        const regexes = [
+            /\b(?:SI|S\.I\.|Service\s+Invoice|Invoice|INV|Sales\s+Invoice|Order\s+No)\s*[:\-]?\s*([A-Z0-9\-]{4,20})/i,
+            /\b(?:Invoice|Order|Ref|Receipt|SI)[\s#:\-]*([A-Z0-9\-]{4,20})/i,
+        ];
+    
+        for (const regex of regexes) {
+            const match = regex.exec(text);
+            if (match) {
+                const candidate = match[1].trim().toLowerCase();
+                if (!commonIgnoreWords.has(candidate) && /[0-9]/.test(candidate) && candidate.length >= 4) {
+                    return match[1].trim();
+                }
+            }
+        }
+    
+        // Fallback: scan lines after invoice/order keywords
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            if (/invoice|si|order|ref|receipt/i.test(lines[i])) {
+                for (let j = i + 1; j < i + 5 && j < lines.length; j++) {
+                    const candidate = lines[j].trim().toLowerCase();
+                    // Check: alphanumeric + dash, length 4-20, contains digit, no common words
+                    if (/^[a-z0-9\-]{4,20}$/i.test(candidate) && !commonIgnoreWords.has(candidate) && /[0-9]/.test(candidate)) {
+                        return lines[j].trim();
+                    }
+                }
+            }
+        }
+    
+        return null;
+    }
+
+    
+    // New: Extract total amount clearly (e.g. 44,128.70), tries lines with "total" keyword and fixes spaces/commas
+    function extractTotalAmountClear(text) {
+        const lines = text.split(/\r?\n/);
+    
+        for (let i = 0; i < lines.length; i++) {
+            if (/total/i.test(lines[i])) {
+                // Check the line itself
+                let line = lines[i].trim().replace(/\s+/g, '');
+                let match = line.match(/total[:\-]?[P]?([\d,]+\.\d{2})/i);
+                if (match) {
+                    return match[1].replace(/,/g, '');
+                }
+    
+                // Check next few lines for amount-like strings (fix spaces and commas)
+                for (let j = i + 1; j <= i + 5 && j < lines.length; j++) {
+                    let candidate = lines[j].trim().replace(/\s+/g, '');
+                    // Match number with commas and decimals
+                    match = candidate.match(/^P?([\d,.]+)/i);
+                    if (match) {
+                        let numStr = match[1].replace(/,/g, '');
+                        // Fix multiple dots: keep only last as decimal
+                        const lastDot = numStr.lastIndexOf('.');
+                        if (lastDot !== -1) {
+                            const before = numStr.slice(0, lastDot).replace(/\./g, '');
+                            const after = numStr.slice(lastDot);
+                            numStr = before + after;
+                        }
+                        const amount = parseFloat(numStr);
+                        if (!isNaN(amount)) {
+                            return amount.toFixed(2);
+                        }
+                    }
+                }
+            }
+        }
+    
+        return null;
+    }
+ 
+    // ----------------------
+    // Handyman-specific OCR extraction
+    // ----------------------
+    function ExtractHandymanSINumber(text) {
+        // Looks for "SI No:" or variants and extracts alphanumeric invoice number
+        const regex = /SI\s*No\.?\s*[:\-]?\s*([A-Z0-9\-]{4,20})/i;
+        const match = regex.exec(text);
+        return match ? match[1].trim() : null;
+    }
+    
+    function ExtractHandymanTRnumber(text) {
+        // Looks for "Trans ID:" or "Terminal No:" as TR number
+        const regex = /Trans\s*ID\.?\s*[:\-]?\s*(\d{3,20})/i;
+        const match = regex.exec(text);
+        if (match) {
+            console.log("DEBUG: Extracted Handyman TR number:", match[1]);
+            return match[1].trim();
+        }
+        console.log("DEBUG: Handyman TR number not found");
+        return null;
+    }
+    
+    function ExtractHandymanTotal(text) {
+        // Looks for "TOTAL" line or "Total" line for total amount
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+            if (/^TOTAL$/i.test(lines[i].trim()) || /TOTAL/i.test(lines[i]) || /^Total$/i.test(lines[i].trim())) {
+                for (let j = i + 1; j <= i + 3 && j < lines.length; j++) {
+                    const line = lines[j].trim().replace(/,/g, '').replace(/P/i, '');
+                    const amountMatch = line.match(/^(\d+(\.\d{1,2})?)$/);
+                    if (amountMatch) return amountMatch[1];
+                }
+            }
+        }
+    
+        // Fallback: inline match like "TOTAL P10,591.00"
+        const inlineMatch = text.match(/TOTAL\s*[:\-]?\s*P?\s*([\d,]+\.\d{2})/i);
+        if (inlineMatch) return inlineMatch[1].replace(/,/g, '');
+    
+        return null;
+    }
+
+    // === Tier checking ===
+function checkTier(amount, isDuplicate = false, manualVerification = false) {
+    if (isDuplicate) {
+        return {
+            label: "Duplicate Entry",
+            message: `<span style="color:red; font-weight:bold;">Duplicate entry detected!</span><br>Your submission has already been recorded.`
+        };
+    }
+
+// Manual input always goes for verification
+if (manualVerification) {
+    return {
+        label: "Pending Verification",
+        message: `<span style="color:orange; font-weight:bold;">For verification</span><br>Our team will verify your input. `
+    };
+}
+
+    // Normal tier logic
+    if (amount >= 10000) {
+        return {
+            label: "Gold",
+            message: `Your application is: <span style="color:mediumseagreen; font-weight:bold;">Qualified</span><br>You also have the chance to Meet &amp; Greet with BINI!`
+        };
+    }
+    if (amount >= 5000) { 
+        return {
+            label: "Silver",
+            message: `Your application is: <span style="color:mediumseagreen; font-weight:bold;">Qualified</span><br>You also have the chance to Meet &amp; Greet with BINI!`
+        };
+    }
+    if (amount >= 3000) {
+        return {
+            label: "Bronze",
+            message: `Your application is: <span style="color:mediumseagreen; font-weight:bold;">Qualified</span><br>You also have the chance to Meet &amp; Greet with BINI!`
+        };
+    }
+    return {
+        label: "Not qualified",
+        message: `You are categorized as <span style="color:#eb000a; font-weight:bold;">Invalid or Not qualified</span>`
+    };
+}
+
+function checkMerchTier(merchAmount, isDuplicate = false, manualVerification = false) {
+    if (isDuplicate) {
+        return {
+            label: "Duplicate Entry",
+            message: `<span style="color:red; font-weight:bold;">Duplicate entry detected!</span><br>Your submission has already been recorded.`
+        };
+    }
+
+// Manual input always goes for verification
+if (manualVerification) {
+    return {
+        label: "Pending Verification",
+        message: `<span style="color:orange; font-weight:bold;">For verification</span><br>Our team will verify your input.`
+    };
+}
+
+
+    if (merchAmount >= 10000) {
+        return {
+            label: "Gold",
+            message: `Your application is: <span style="color:mediumseagreen; font-weight:bold;">Qualified</span><br>You also have the chance to Meet &amp; Greet with BINI!`
+        };
+    }
+    if (merchAmount >= 5000) { 
+        return {
+            label: "Silver",
+            message: `Your application is: <span style="color:mediumseagreen; font-weight:bold;">Qualified</span><br>You also have the chance to Meet &amp; Greet with BINI!`
+        };
+    }
+    if (merchAmount >= 3000) {
+        return {
+            label: "Bronze",
+            message: `Your application is: <span style="color:mediumseagreen; font-weight:bold;">Qualified</span><br>You also have the chance to Meet &amp; Greet with BINI!`
+        };
+    }
+    return {
+        label: "Not qualified",
+        message: `Your application is: <span style="color:#eb000a; font-weight:bold;">Invalid / Not Qualified</span>`
+    };
+}
+
+    
+    // === Update badge visually ===
+    function showTierBadge(tierHTML) {
+        let bgColor = '#ccc', textColor = '#fff';
+    
+        if (tierHTML.includes("Duplicate Entry")) {
+            bgColor = '#ff4d4d'; // Red for duplicate
+            textColor = '#fff';
+        } 
+        else if (tierHTML.includes("Gold")) {
+            bgColor = '#FFD700';
+        } 
+        else if (tierHTML.includes("Silver")) {
+            bgColor = '#C0C0C0';
+        } 
+        else if (tierHTML.includes("Bronze")) {
+            bgColor = '#CD7F32';
+        } 
+        else {
+            bgColor = '#999';
+        }
+    
+        tierBadge.html(tierHTML)
+                 .css({
+                     backgroundColor: bgColor,
+                     color: textColor,
+                     display: 'inline-block'
+                 });
+    }
+
+
+    function updateSubmitButtonState(tierLabel) {
+        if (tierLabel === "Not qualified") {
+            submitBtn.prop('disabled', true).css('opacity', 0.5);
+        } else {
+            submitBtn.prop('disabled', false).css('opacity', 1);
+        }
+    }
+
+
+
+    // ---------------------------
+    // Helper to set input values
+    // ---------------------------
+    function setInputValue(el, value) {
+        if (typeof el === 'string') $(el).val(value).trigger('change');
+        else el.val(value).trigger('change');
+    }
+    
+    // ---------------------------
+    // Helper function to clear cache / reset fields
+    // ---------------------------
+    function clearFormCache() {
+        console.log("[Form] Clearing cache and resetting fields...");
+    
+        $siNumber.val('').prop('readonly', false).removeClass('success-placeholder duplicate-field');
+        $transactionNumber.val('').prop('readonly', false).removeClass('success-placeholder duplicate-field');
+        $qualifyingAmount.val('').prop('readonly', false).removeClass('success-placeholder duplicate-field');
+    
+        $hiddenSiNumber.val('');
+        $hiddenTransactionNumber.val('');
+        $hiddenQualifyingAmount.val('');
+    
+        $('input[name="matched_products"]').val('');
+        manualFieldsContainer.hide();
+        processingMessage.hide();
+        showTierBadge('');
+        setManualVerificationStatus('');
+    }  
+    
+    async function processOCRReceipt(text, userEmail) {
+        const receipt = ExtractGeneralReceipt(text);
+        const processed = receipt.getProcessedResult();
+    
+        console.log("[OCR] Raw SI Number:", receipt.siNumber);
+        console.log("[OCR] Raw TR Number:", receipt.transactionNumber);
+        console.log("[OCR] Total Amount:", processed.totalPurchasedAmount);
+        console.log("[OCR] SKUs:", processed.allSKUs);
+    
+        // --- Duplicate check using RAW values ---
+        const isDuplicate = await checkDuplicateViaEntries(
+            processed.siNumber || receipt.siNumber,
+            processed.transactionNumber || receipt.transactionNumber,
+            processed.totalPurchasedAmount,
+            userEmail
+        );
+    
+        if (isDuplicate) {
+            console.warn("[Duplicate Check] Duplicate entry detected!");
+            // handle UI for duplicate
+            return;
+        }
+    
+        // --- AI Extraction using RAW SI / SKUs ---
+        const aiPayload = {
+            invoice_number: receipt.siNumber,
+            transaction_number: receipt.transactionNumber,
+            skus: processed.allSKUs,
+            total: processed.totalPurchasedAmount
+        };
+    
+        const aiResponse = await fetch("/your-ai-endpoint", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(aiPayload)
+        });
+    
+        const aiData = await aiResponse.json();
+     
+    }
+    
+ 
+     // === Hybrid + Enhanced General Receipt Extractor v6 (Cleaned SI Handling) ===
+    function ExtractGeneralReceipt(rawText) {
+        let siNumber = null;
+        let transactionNumber = null;
+        let match;
+    
+        console.log("=== Start Extraction ===");
+    
+        // --- Step 1: Regex-based SI extraction ---
+        const siRegexes = [
+            /\bN[º°o]?\s*[:\s]?\s*(\d{3,8})/i,
+            /\bNo\.?\s*[:\s]?\s*(\d{3,8})/i,
+            /\bN[º°o]?\s*\n?\s*([0-9]{2,6}\/[0-9]{2,6})/i,
+            /\bInvoice\s*(?:Number|No)?[:\s]?\s*(\d{3,8})/i,
+            /\bSales\s+Invoice\s*(?:No|#)?[:\s]?\s*(\d{3,8})/i,
+            /SALES\s*INVOICE[\s\S]*?N[º°o]?\s*([0-9]{3,10})/i,
+            /\b(?:SI|S\.I\.|Invoice|INV)[\s.:#-]*No?\.?\s*([0-9]{3,10})/i,
+            /\b(?:SI|S\.I\.|Invoice|INV|Sales\s+Invoice|Nº|No)\s*[:\-]?\s*([A-Z0-9\-]{4,20})/i,
+            /\bSgra[:\s]*([0-9]{3,})/i,
+            /SALES\s*INVOICE[\s\S]*?NUMBER[:\s]*([0-9]{3,10})/i,
+            /SALES\s*INVOICE[\s\S]{0,50}?([0-9]{4,8})\b/
+        ];
+    
+        for (const regex of siRegexes) {
+            const m = rawText.match(regex);
+            if (m) {
+                let candidate = m[1].trim();
+                candidate = candidate.replace(/[^\d]/g, ''); // keep digits only
+                if (candidate.length >= 5 && candidate.length <= 12) {
+                    siNumber = candidate;
+                    console.log("[Debug] SI Number (regex):", siNumber);
+                    break;
+                }
+            }
+        }
+    
+        // --- Step 2: Fallback if regex failed ---
+        if (!siNumber) {
+            siNumber = extractSINumber(rawText);
+            if (siNumber) {
+                console.log("[Debug] SI Number (fallback):", siNumber);
+            }
+        }
+    
+        // --- Extract Transaction Number ---
+        const trRegexes = [
+            /\bConfirmation\s*[#:]*\s*([A-Z0-9\-]+)/i,    // <== this is the one           
+            /\b(?:TR|Transaction|TR\s*NO)[\s.:#-]*([0-9A-Z\-]+)/i,
+            /\bPA°\s*([\d\sA-Z]+)/i,
+            /\bPI[-:\s]*([0-9A-Z\-]+)/i,
+            /\bRef(?:erence)?[:\s-]*([0-9A-Z\-]+)/i,
+            /\b(?:RSI|Sgra)[:\s-]*([0-9]{3,})/i,
+            /\b(?:RSI|Sgra)\s*([0-9]{3,})/i
+        ];
+
+        // --- Extract Transaction Number ---
+        for (const regex of trRegexes) {
+            match = rawText.match(regex);
+            if (match) {
+                transactionNumber = match[1].replace(/\s+/g, '');
+                console.log("[Debug] TR regex matched:", regex, "=>", transactionNumber);
+                break;
+            }
+        }
+        
+        // --- Fallback: only run if no regex match ---
+        if (!transactionNumber) {
+            const poMatch = rawText.match(/\bPO#Terms-([0-9]+)/i);
+            if (poMatch) {
+                transactionNumber = poMatch[1];
+                console.log("[Debug] TR Number from PO#Terms:", transactionNumber);
+            } 
+            
+            transactionNumber =
+                ExtractAcehardwareTRnumber(rawText) ||
+                ExtractHandymanTRnumber(rawText) ||
+                extractTransactionNumber(rawText) ||
+                "UNAVAILABLE";
+        }
+
+
+    
+        // --- Normalize text for SKU / product matching ---
+        const normalized = rawText
+            .replace(/\s+/g, ' ')
+            .replace(/O/g, '0')
+            .replace(/I/g, '1')
+            .replace(/B/g, '8')
+            .toUpperCase();
+    
+        // --- Extract Total Amount ---
+        match = rawText.match(/\bTOTAL[\s\w]*[:\s]*P?([\d,]+\.\d{2})/i);
+        const totalAmount = match ? parseFloat(match[1].replace(/,/g, '')) : null;
+    
+        // --- Extract Products ---
+        // const productPattern = /(\d+)\s*X\s*P?([\d,]+\.\d{2})/gi;
+        // --- Extract Products ---
+        let products = [];
+        const productPattern = /(\d+)\s*X\s*P?([\d,]+\.\d{2})/gi;
+        while ((match = productPattern.exec(rawText)) !== null) {
+            products.push({
+                quantity: parseInt(match[1], 10),
+                unitPrice: parseFloat(match[2].replace(/,/g, ''))
+            });
+        }
+        
+        // --- Fallback: standalone prices ---
+        if (products.length === 0) {
+            const pricePattern = /P\s*([\d,]+\.\d{2})/gi;
+            let priceMatch;
+            while ((priceMatch = pricePattern.exec(rawText)) !== null) {
+                products.push({
+                    quantity: 1,
+                    unitPrice: parseFloat(priceMatch[1].replace(/,/g, ''))
+                });
+            }
+        }
+    
+        // --- Reconcile with "Subtotal • X items" if available ---
+        products = reconcileQuantities(products, rawText);
+        // --- Extract SKUs ---
+        const skuPattern = /([A-Z0-9\-]{5,20})/g;
+        const skus = [...rawText.matchAll(skuPattern)].map(m => m[1]);
+    
+        // --- Helper for SI extraction ---
+        function extractSINumber(text) {
+            const lines = text.split(/\r?\n/);
+            const siKeywords = ['Sgra', 'SI', 'Sales Invoice', 'Invoice', 'Nº', 'No'];
+    
+            for (const line of lines) {
+                for (const keyword of siKeywords) {
+                    const regex = new RegExp(`${keyword}[:\\s]*([0-9]{3,10})`, 'i');
+                    const match = line.match(regex);
+                    if (match) {
+                        const candidate = match[1].trim();
+                        if (/^\d+$/.test(candidate)) {
+                            return candidate;
+                        }
+                    }
+                }
+            }
+    
+            // numeric fallback
+            const allNumbers = text.match(/\b\d{5,10}\b/g) || [];
+            for (const num of allNumbers) {
+                if (!/[A-Z]{2,}-\d{2,}/.test(num)) {
+                    return num;
+                }
+            }
+            return null;
+        }
+    
+        function reconcileQuantities(items, rawText) {
+            if (!items || items.length === 0) {
+                return items; // nothing to reconcile
+            }
+        
+            const itemCountMatch = rawText.match(/Subtotal\s*•\s*(\d+)\s*items/i);
+            if (itemCountMatch) {
+                const expectedCount = parseInt(itemCountMatch[1], 10);
+                const actualCount = items.reduce((sum, it) => sum + it.quantity, 0);
+        
+                if (expectedCount > actualCount) {
+                    // Assume last product is repeated
+                    items[items.length - 1].quantity += (expectedCount - actualCount);
+                }
+            }
+            return items;
+        }
+
+    
+    
+        // --- Processed result ---
+        function getProcessedResult() {
+            const totalPurchasedAmount = products.reduce((sum, p) => sum + (p.quantity * p.unitPrice), 0);
+            const firstValidSKU = skus.length ? skus[0] : null;
+            const normalizedSiNumber = siNumber ? siNumber.replace(/[^\dA-Z\-]/g, '') : null;
+    
+            return {
+                siNumber: normalizedSiNumber,
+                transactionNumber,
+                totalPurchasedAmount,
+                firstSKU: firstValidSKU,
+                allSKUs: skus,
+                rawProducts: products
+            };
+        }
+    
+        return { siNumber, transactionNumber, totalAmount, products, skus, getProcessedResult };
+    }
+
+
+    function setBranchFromOCR(text, productsFound = [], merchDetected = []) {
+        const branchHidden = document.querySelector('input[name="branch_name"]');
+        if (!branchHidden) return;
+    
+        // If no products/merch found OR text is empty, force 'For Verification'
+        if (!text || (productsFound.length === 0 && merchDetected.length === 0)) {
+            branchHidden.value = "For Verification";
+            console.warn("[OCR] No products detected, branch not auto-selected. Set to 'For Verification'");
+            return;
+        }
+    
+        const cleanText = text.toLowerCase();
+        let branchValue = "For Verification"; // default
+    
+        // --- Match store headers only ---
+        if (cleanText.includes("ace hardware")) {
+            branchValue = "ALL ACE HARDWARE STORES NATIONWIDE";
+        } else if (cleanText.includes("handyman")) {
+            branchValue = "ALL HANDYMAN STORES NATIONWIDE";
+        } else if (cleanText.includes("true value") || cleanText.includes("true serve")) {
+            branchValue = "ALL TRUEVALUE STORES NATIONWIDE";
+        } else if (cleanText.includes("akari showroom")) {
+            branchValue = "AKARI SHOWROOM";
+        } else if (cleanText.includes("akari.store") || cleanText.includes("akaristore")) {
+            branchValue = "AKARI Online";
+        }
+
+ 
+    
+        branchHidden.value = branchValue;
+        console.log("[OCR] Branch Auto-Selected (Hidden):", branchValue);
+    }
+
+    
+    async function processOCR(file) {
+        const formData = new FormData();
+        formData.append('file', file);
+    
+        console.log("[OCR] Starting OCR process...");
+        processingMessage.show().text("Scanning...");
+        manualFieldsContainer.hide();
+    
+        $.ajax({
+            url: '/wp-json/myplugin/v1/ocr',
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: async function (response) {
+                processingMessage.hide();
+                console.log("[OCR] OCR response received.");
+   				submitBtn.prop('disabled', false).css('opacity', 1);
+                if (!response?.ParsedResults?.length) {
+                    console.warn("[OCR] No parsed results found.");
+                    alert("OCR failed. Please enter order number manually.");
+                    manualFieldsContainer.show();
+                    focusFirstEmptyField();
+                    updateSubmitButtonState("Not qualified");
+                    setManualVerificationStatus('For Verification');      
+                    return;
+                }
+    
+                const text = response.ParsedResults[0].ParsedText;
+                console.log("[OCR] Parsed Text:", text);
+
+
+                const fixedText = fixOCRErrors(text);
+                const productsFound = findProductsInText(fixedText);
+                // --- New Merch Detection ---
+                const merchDetected = findMerchProductsOnly(fixedText);
+                $('input[name="matched_merch"]').val(merchDetected.map(p => p.sku).join(','));
+                
+ 
+                console.log("[OCR] Products Found:", productsFound);
+        
+                // Now set branch based on both OCR text and detected products
+                setBranchFromOCR(text, productsFound, merchDetected);
+
+                
+                $('input[name="matched_products"]').val(productsFound.map(p => p.sku).join(','));
+                
+                // --- If no products matched, stop submission ---
+                if (productsFound.length === 0 && merchDetected.length === 0) {
+                    console.warn("[OCR] No products matched from product list. Submission blocked.");
+                
+                    // Show modal instead of alert
+                    showDuplicateModal("No qualifying products detected. Please check your receipt.", ""); 
+
+                
+                    manualFieldsContainer.show();
+                    setManualVerificationStatus('For Verification');
+                    updateSubmitButtonState("Not qualified");
+					submitBtn.prop('disabled', false).css('opacity', 1);
+                    // resetUploadedFileAndForm();
+                    return; // Exit processOCR early
+                }
+
+                
+                // Instead of the old normalizedReceipt.includes() matching
+                const purchasedItems = findProductsInText(fixedText).map(item => {
+                    const match = productList.find(p =>
+                        normalizeText(item.name).includes(normalizeText(p.name)) ||
+                        normalizeText(item.productCode || '') === normalizeText(p.productCode || '')
+                    );
+                
+                    return {
+                        name: match ? match.name : item.name,
+                        sku: match ? match.sku : null,
+                        productCode: match ? match.productCode : null,
+                        unitPrice: item.price || 0,       // or item.unitPrice if you define it
+                        quantity: item.quantity || 1,     // correct key from findProductsInText
+                        total: item.lineTotal || 0,       // already calculated in findProductsInText
+                        matched: !!match
+                    };
+                });
+
+                
+                console.log("[OCR] Purchased Items (with qty):", purchasedItems);
+
+
+                const totalPurchasedAmount = purchasedItems.reduce((sum, p) => sum + (p.total || (p.unitPrice * p.quantity) || 0), 0);
+               
+    
+                // Merge for tier calculation if needed
+                const allProducts = [...productsFound, ...merchDetected];
+    
+                 // --- Tier calculation & UI update ---
+                const totalAmount = purchasedItems.reduce((sum, p) => sum + (p.total || 0), 0);
+                const merchAmount = merchDetected.reduce((sum, p) => sum + (p.total || p.price || 0), 0);
+                
+                const generalTier = checkTier(totalAmount);
+                const merchTier = checkMerchTier(merchAmount);
+
+                
+                setInputValue($qualifyingAmount, totalAmount.toFixed(2));
+                $qualifyingAmount.prop('readonly', true).addClass('success-placeholder');
+                $hiddenQualifyingAmount.val(totalAmount.toFixed(2));
+                
+                showTierBadge(generalTier.message, $('#tierBadgeGeneral'));
+                showTierBadge(merchTier.message, $('#tierBadgeMerch'));
+                
+                $('input[name="tier"]').val(generalTier.label);
+                $('input[name="merch_tier"]').val(merchTier.label);
+                
+                updateSubmitButtonState(merchTier.label);
+                
+                console.log("[Tier] General Tier:", generalTier.label, "| Merch Tier:", merchTier.label);
+                
+   
+
+                // === AI + OCR extraction with append (integrated) ===
+                let aiResult = {
+                    branchName: '',
+                    salesInvoiceNumber: null,
+                    transactionNumber: 'UNAVAILABLE', // safer default
+                    items: [],
+                    overallTotal: '0.00',
+                    aiHelpedFields: [] // track which fields AI actually contributed
+                };
+                
+                try {
+                    console.log("[AI] Sending text to AI extraction...");
+                
+                    const aiResponse = await fetch(ocrAjax.ajaxUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({
+                            action: 'openai_receipt_parse',
+                            text: text
+                        })
+                    });
+                
+                    const parsedResponse = await aiResponse.json();
+                    const aiParsed = parsedResponse?.data?.parsed || {};
+                
+                    const normalizeSKU = sku => (sku || '').replace(/\s+/g, '').toUpperCase();
+                
+                    // === OCR fallback regex ===
+                    const branchMatch = text.match(/(HANDYMAN|TRUE VALUE|ACE HARDWARE|AKARI)[^\n]*/i);
+                    const invMatch    = text.match(/\b(?:SALES\s+INVOICE\s*(?:N°|No\.?)|SI\s*No|Invoice)[:\s]*([0-9]+)/i);
+                    const trMatch = text.match(/\b(?:TR|Transaction|TR\s*NO|Trans ID|Confirmation)[\s#:]*([A-Z0-9\-]+)/i);
+
+                
+                    // === Merge AI + OCR with priority for AI if valid, else fallback to OCR ===
+                    aiResult.branchName = (aiParsed.branchName && aiParsed.branchName.toLowerCase() !== 'unknown') 
+                        ? aiParsed.branchName 
+                        : (branchMatch ? branchMatch[0].trim() : 'Unknown');
+                    if (aiParsed.branchName && aiParsed.branchName.toLowerCase() !== 'unknown') aiResult.aiHelpedFields.push('branchName');
+                
+                    aiResult.salesInvoiceNumber = aiParsed.salesInvoiceNumber || (invMatch ? invMatch[1] : null);
+                    if (aiParsed.salesInvoiceNumber) aiResult.aiHelpedFields.push('salesInvoiceNumber');
+                
+                   
+                    const aiTR = aiParsed.transactionNumber;
+                    if (aiTR && aiTR.toLowerCase() !== 'no' && aiTR.toLowerCase() !== 'ans') {
+                        aiResult.transactionNumber = aiTR;
+                        aiResult.aiHelpedFields.push('transactionNumber');
+                    } else if (trMatch) {
+                        aiResult.transactionNumber = trMatch[1];
+                    } else {
+                        aiResult.transactionNumber = aiTR 
+                        ? aiTR.replace(/\s+/g, '') 
+                        : (trMatch ? trMatch[1].replace(/\s+/g, '') : 'UNAVAILABLE');
+                    }
+                
+                    // === Append OCR products safely ===
+                    if (productsFound?.length) {
+                        productsFound.forEach(p => {
+                            const qty = p.Quantity ?? p.quantity ?? 1;
+                            const price = p.UnitPrice ?? p.price ?? 0;
+                            if (!aiResult.items.some(item => normalizeSKU(item.sku) === normalizeSKU(p.DetectedSKU))) {
+                                aiResult.items.push({
+                                    sku: p.DetectedSKU || p.sku || '',
+                                    itemDescription: p.ProductName || p.name || '',
+                                    itemPrice: parseFloat(price).toFixed(2),
+                                    quantity: qty,
+                                    subtotal: (parseFloat(price) * qty).toFixed(2),
+                                    source: 'OCR'
+                                });
+                            }
+                        });
+                    }
+                
+                    // === Append AI items safely ===
+                    if (aiParsed.items?.length) {
+                        aiParsed.items.forEach(aiItem => {
+                            if (!aiResult.items.some(item => normalizeSKU(item.sku) === normalizeSKU(aiItem.sku))) {
+                                const price = parseFloat(aiItem.itemPrice || 0);
+                                const qty = aiItem.quantity || 1;
+                                aiResult.items.push({
+                                    sku: aiItem.sku || '',
+                                    itemDescription: aiItem.itemDescription || '',
+                                    itemPrice: price.toFixed(2),
+                                    quantity: qty,
+                                    subtotal: (price * qty).toFixed(2),
+                                    source: 'AI'
+                                });
+                            }
+                        });
+                    }
+                
+                    // === Recalculate overall total ===
+                    aiResult.overallTotal = aiResult.items
+                        .reduce((sum, item) => sum + parseFloat(item.subtotal), 0)
+                        .toFixed(2);
+                
+                    console.log("[AI+OCR] Final Parsed Result:", aiResult);
+                    console.log("[AI+OCR] AI helped with fields:", aiResult.aiHelpedFields);
+                
+                } catch (err) {
+                    console.error("[AI] Error querying AI:", err);
+                
+                    // === Fallback extraction if AI fails ===
+                    const normalizeSKU = sku => (sku || '').replace(/\s+/g, '').toUpperCase();
+                
+                    const branchMatch = text.match(/(HANDYMAN|TRUE VALUE|ACE HARDWARE|AKARI)[^\n]*/i);
+                    const invMatch    = text.match(/\b(?:SALES\s+INVOICE\s*(?:N°|No\.?)|SI\s*No|Invoice)[:\s]*([0-9]+)/i);
+                    const trMatch = text.match(/\b(?:TR|Transaction|TR\s*NO|Trans ID|Confirmation)[\s#:]*([A-Z0-9\-]+)/i);
+
+                    aiResult.branchName = branchMatch ? branchMatch[0].trim() : 'Unknown';
+                    aiResult.salesInvoiceNumber = invMatch ? invMatch[1] : null;
+                    aiResult.transactionNumber = trMatch ? trMatch[1] : 'UNAVAILABLE';
+                
+                    if (productsFound?.length) {
+                        productsFound.forEach(p => {
+                            const qty = p.Quantity ?? p.quantity ?? 1;
+                            const price = p.UnitPrice ?? p.price ?? 0;
+                            if (!aiResult.items.some(item => normalizeSKU(item.sku) === normalizeSKU(p.DetectedSKU))) {
+                                aiResult.items.push({
+                                    sku: p.DetectedSKU || p.sku || '',
+                                    itemDescription: p.ProductName || p.name || '',
+                                    itemPrice: parseFloat(price).toFixed(2),
+                                    quantity: qty,
+                                    subtotal: (parseFloat(price) * qty).toFixed(2),
+                                    source: 'OCR'
+                                });
+                            }
+                        });
+                    }
+                
+                    aiResult.overallTotal = aiResult.items
+                        .reduce((sum, item) => sum + parseFloat(item.subtotal), 0)
+                        .toFixed(2);
+
+                }
+
+
+
+
+                   // Step 1: Extract using General Receipt logic
+                const generalResult = ExtractGeneralReceipt(text); // returns {siNumber, transactionNumber, totalPurchasedAmount, ...}
+                
+                // Step 2: Use helper functions as fallback
+                let siNumber = ExtractHandymanSINumber(text) 
+                               || ExtractAcehardwareSINumber(text) 
+                              // || aiResult.salesInvoiceNumber  
+                               || extractOrderInfo(text)
+                               || extractOrderIDShopee(text)
+                               || generalResult?.siNumber
+                               || null;
+                
+                let transactionNumber = ExtractHandymanTRnumber(text) 
+                                        || ExtractAcehardwareTRnumber(text) 
+                                        //|| aiResult.transactionNumber 
+                                        || extractOrderInfo(text)
+                                        || extractOrderIDShopee(text)
+                                        || generalResult?.transactionNumber
+                                        || null;
+
+                if (transactionNumber === "NO" || transactionNumber === "UNAVAILABLE") {
+                    transactionNumber = generalResult?.transactionNumber 
+                                     || null;
+                }
+                
+                const amountStr = ExtractHandymanTotal(text)
+                                  || ExtractAcehardwareTotalAmount(text)
+                                  || extractOrderTotalShopee(text)
+                                  || extractOrderTotal(text)
+                                  || generalResult?.totalPurchasedAmount
+                                  || null;
+
+
+    
+                const amount = totalPurchasedAmount || (amountStr ? parseFloat(amountStr) : 0);
+
+                const userEmail = $('#ff_1_email').val() || '';
+    
+   
+    
+				// === Duplicate check via all entries (SI + TR only) ===
+				async function checkDuplicateViaEntries(si, tr) {
+					try {
+						const resp = await fetch('/wp-json/myplugin/v1/get-entries');
+						const data = await resp.json();
+						console.log("[Duplicate Check] Entries fetched:", data.length);
+
+						if (!data || !data.length) return false;
+
+						// Only consider duplicates based on SI and TR
+						const isDup = data.some(entry => {
+							const resp = entry.response || {};
+							const eSi = resp.Service_Invoice_Number || resp.service_invoice_number || '';
+							const eTr = resp.Transaction_Number || resp.transaction_number || '';
+
+							// Flag as duplicate only if SI matches and TR matches (if provided)
+							return si && eSi === si && (!tr || eTr === tr);
+						});
+
+						console.log("[Duplicate Check] Duplicate found:", isDup);
+						return isDup;
+					} catch (err) {
+						console.error("[Duplicate Check] Failed to fetch entries:", err);
+						return false;
+					}
+				}
+
+				// Usage
+				const isDuplicate = await checkDuplicateViaEntries(siNumber, transactionNumber);
+				if (isDuplicate) {
+					console.warn("[Duplicate Check] Duplicate entry detected!");
+					const tierData = checkTier(amount, isDuplicate); // amount still used for tier, but not for duplicate check
+					showDuplicateModal();
+
+					// Highlight duplicate fields
+					$siNumber.val(siNumber).addClass('duplicate-field').prop('readonly', false);
+					$transactionNumber.val(transactionNumber).addClass('duplicate-field').prop('readonly', false);
+					$qualifyingAmount.val(amount.toFixed(2)).addClass('duplicate-field').prop('readonly', true);
+
+					$hiddenSiNumber.val(siNumber);
+					$hiddenTransactionNumber.val(transactionNumber);
+					$hiddenQualifyingAmount.val(amount.toFixed(2));
+
+					updateSubmitButtonState("Not qualified");
+					setManualVerificationStatus('Duplicate Found');
+					manualFieldsContainer.show();
+					submitBtn.prop('disabled', true).css('opacity', 0.5);
+					showTierBadge(tierData.label);
+					resetUploadedFileAndForm();
+					return;
+				}
+
+				console.log("[Form] No duplicates found. Updating UI...");
+
+    
+                // === Update UI ===
+                manualFieldsContainer.show();
+    
+                if (siNumber) {
+                    setInputValue($siNumber, siNumber);
+                    $siNumber.prop('readonly', false).addClass('success-placeholder');
+                    $hiddenSiNumber.val(siNumber);
+                } else {
+                    setInputValue($siNumber, '');
+                    $siNumber.prop('readonly', false).removeClass('success-placeholder');
+                    $hiddenSiNumber.val('');
+                }
+    
+                if (transactionNumber) {
+                    setInputValue($transactionNumber, transactionNumber);
+                    $transactionNumber.prop('readonly', false).addClass('success-placeholder');
+                    $hiddenTransactionNumber.val(transactionNumber);
+                } else {
+                    setInputValue($transactionNumber, '');
+                    $transactionNumber.prop('readonly', false).removeClass('success-placeholder');
+                    $hiddenTransactionNumber.val('UNAVAILABLE');
+                }
+    
+                if (!siNumber && !transactionNumber) {
+                    console.warn("[Form] Could not detect order number.");
+                    alert("Could not detect order number. Please enter manually.");
+                    focusFirstEmptyField();
+                    setManualVerificationStatus('For Verification');
+
+
+
+                } else {
+                    setManualVerificationStatus('Verified');
+                }
+    
+                if (amount > 0) {
+                    const generalTier = checkTier(amount);        // General tier
+                    const merchTier = checkMerchTier(amount);     // Merch tier
+                
+                    // Set qualifying amount in form
+                    setInputValue($qualifyingAmount, amount.toFixed(2));
+                    $qualifyingAmount.prop('readonly', false).addClass('success-placeholder');
+                    $hiddenQualifyingAmount.val(amount.toFixed(2));
+                
+                    // Show tier badges (update your showTierBadge to handle both if needed)
+                    showTierBadge(generalTier.message, 'general');
+                    showTierBadge(merchTier.message, 'merch');
+                
+                    // Save tier labels in hidden inputs
+                    $('input[name="general_tier"]').val(generalTier.label);
+                    $('input[name="merch_tier"]').val(merchTier.label);
+                
+                    // Enable/disable submit if needed
+                    updateSubmitButtonState(generalTier.label);
+                
+                    console.log("[Tier] General:", generalTier.label, "| Merch:", merchTier.label);
+                    const productsFound = findProductsInText(fixedText);
+       
+
+                }
+
+
+                 else {
+                    setInputValue($qualifyingAmount, '');
+                    $qualifyingAmount.prop('readonly', false).removeClass('success-placeholder');
+                    $hiddenQualifyingAmount.val('');
+                    showTierBadge(`You are categorized as <span style="color:#eb000a; font-weight:bold;">INVALID</span>`);
+                    $('input[name="tier"]').val("Not qualified");
+                    updateSubmitButtonState("Not qualified");
+                    setManualVerificationStatus('For Verification');
+                     $('input[name="branch_name"]').val("For Verification");
+                }
+             
+            },
+            error: function () {
+                processingMessage.hide();
+                console.error("[OCR] OCR request failed.");
+                alert("OCR request failed. Please try again.");
+                manualFieldsContainer.show();
+                focusFirstEmptyField();
+                setManualVerificationStatus('For Verification');
+                resetUploadedFileAndForm();
+                $('input[name="branch_name"]').val("For Verification");
+            }
+        });
+        
+        // --- Manual input listener for qualifying amount ---
+        $qualifyingAmount.on('input', function() {
+            const manualAmount = parseFloat($(this).val()) || 0;
+        
+            // Force manual verification
+            const generalTier = checkTier(manualAmount, false, true);
+            const merchTier = checkMerchTier(manualAmount, false, true);
+        
+            // Update tier badges
+            showTierBadge(generalTier.message, 'general');
+            showTierBadge(merchTier.message, 'merch');
+        
+            // Update hidden input fields
+            $('input[name="general_tier"]').val(generalTier.label);
+            $('input[name="merch_tier"]').val(merchTier.label);
+        
+            // Set manual verification status
+            setManualVerificationStatus('For Verification');
+        });
+}
+
+
+    // Compress image to maxWidth with quality setting
+    function compressImage(file, maxWidth = 1000, quality = 0.8) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = function () {
+                const scale = Math.min(maxWidth / img.width, 1);
+                const canvas = document.createElement("canvas");
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                canvas.toBlob((blob) => {
+                    resolve(new File([blob], file.name, { type: "image/jpeg" }));
+                }, "image/jpeg", quality);
+            };
+            img.src = URL.createObjectURL(file);
+        });
+    }
+
+    // Handle image upload & OCR process
+    fileUpload.on('change', async function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const compressedFile = await compressImage(file);
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            imagePreview.attr('src', event.target.result).show();
+        };
+        reader.readAsDataURL(compressedFile);
+
+        // Clear and reset form fields
+        setInputValue($siNumber, '');
+        setInputValue($transactionNumber, '');
+        // $('#ff_1_Order_ID').val('');
+        setInputValue($qualifyingAmount, '');
+        tierBadge.hide();
+
+        processOCR(compressedFile);
+    });
+
+    // Handle manual qualifying purchase amount input changes
+    $qualifyingAmount.on('input', function() {
+        const rawValue = $(this).val().replace(/,/g, '').trim();
+        const value = parseFloat(rawValue);
+
+        if (!isNaN(value) && value > 0) {
+            const tierObj = checkTier(value);
+            showTierBadge(tierObj.message);
+            $('input[name="tier"]').val(tierObj.label);
+            updateSubmitButtonState(tierObj.label);
+        } else {
+            showTierBadge(`You are categorized as <span style="color:#eb000a; font-weight:bold;">For Verification</span>`);
+            $('input[name="tier"]').val("Not qualified");
+            updateSubmitButtonState("Not qualified");
+        }
+    });
+});
